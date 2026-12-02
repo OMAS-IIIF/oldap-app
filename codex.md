@@ -1,5 +1,7 @@
 # OLDAP App Context
 
+- Production runs password recovery release 0.2.12 (2026-12-02). The public UI and API/Jena health passed deployment checks. Release selection and rollback are in `../oldap-setup/releases/production-app-0.2.12*.json`.
+
 - Production promotion (2026-11-25): oldap-app 0.2.11 now runs the exact Home-accepted image; public/browser/version checks pass, six sibling services and API 1.2.4 retained. Evidence/rollback: `../oldap-setup/docs/production-frontends-20261125.md`.
 
 - Release 0.2.11 published (2026-11-24): source/tag c6338c3/v0.2.11 and accepted AMD64/ARM64 image 3e084fe78b30 are pushed. Home runs this image together with FasnachtsPage 0.1.54; versions/read-only browser checks pass, six sibling services and API 1.2.4 are unchanged. Production remains 0.2.10. Evidence: `docs/release-0.2.11.md`.

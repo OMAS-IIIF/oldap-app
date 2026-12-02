@@ -1,3 +1,9 @@
+### Update 2026-12-02 17:03
+- Decisions: Deploy v0.2.12 to production using an app-only digest selection.
+- Implementation: Published ed1a120 for AMD64/ARM64 and activated lrosenth/oldap-app@sha256:0b36f3a72a1c0808fdcce2a8149b88f7a9fe2bcd1d0a5d8797d12839fda9f833. Confirmed the live version, login-to-recovery navigation, token forms, no-store/referrer headers and API 1.2.8/Jena health. Only oldap-app restarted and the final deployment plan was unchanged.
+- Open: SMTP delivery and credential changes require a production test account.
+- Risks/Assumptions: Image rollback uses oldap-setup/releases/production-app-0.2.12-rollback.json. Private Compose backup: /opt/oldap/compose/routine-update-20261202T160250729326Z.
+
 ### Update 2026-12-02 14:32
 - Decisions: Use the existing user update and public recovery endpoints, the app's existing password policy, and API-owned email routing.
 - Implementation: Enabled signed-in password changes with reauthentication, preserved unrelated assignments in admin edits, and added localized recovery by user ID or email with one-time link confirmation.
