@@ -1,5 +1,6 @@
 <script lang="ts">
 
+	import { i18n } from '#lib/i18n.ts';
 	import * as m from '#lib/paraglide/messages.js';
 
 	let { onsubmit, isopen = $bindable() } = $props();
@@ -29,7 +30,7 @@
 			<div class="flex items-center justify-between">
 				<label for="password" class="block text-sm/6 font-medium text-gray-900 dark:text-gray-400">{m.password()}</label>
 				<div class="text-sm">
-					<button type="button" tabindex="-1" class="font-semibold text-indigo-600 hover:text-indigo-500">{m.forgot_passwd()}</button>
+					<a href={i18n.resolveRoute('/forgot-password')} onclick={() => (isopen = false)} class="font-semibold text-indigo-600 hover:text-indigo-500">{m.forgot_passwd()}</a>
 				</div>
 			</div>
 			<div class="mt-2">

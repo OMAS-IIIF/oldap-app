@@ -471,3 +471,114 @@ test('locale navigation and reload preserve the restored session', async ({ page
 	await expect(page.locator('img.avatar')).toBeVisible();
 	expect(failures).toEqual([]);
 });
+
+test('admin user edits validate password confirmation and send only edited fields', async ({ page }) => {
+	const updates: unknown[] = [];
+	await page.route('https://oldap.test/admin/role/search**', route => route.fulfill({ json: ['oldap:Reader'] }));
+	await page.route('https://oldap.test/admin/role/get**', route => route.fulfill({ json: {
+		...metadata, roleIri: 'oldap:Reader', roleId: 'Reader', definedByProject: 'oldap:SystemProject',
+		label: ['Reader@en']
+	} }));
+	await page.route('https://oldap.test/admin/user/editor', async route => {
+		if (route.request().method() === 'POST') {
+			updates.push(route.request().postDataJSON());
+			await route.fulfill({ json: { message: 'User updated successfully' } });
+		} else {
+			await route.fulfill({ json: {
+				...metadata, userId: 'editor', userIri: 'urn:test:editor', givenName: 'Test',
+				familyName: 'Editor', email: 'editor@example.org', isActive: true,
+				inProjects: [{ project: 'urn:test:other-project', permissions: ['oldap:ADMIN_MODEL'] }],
+				hasRole: { 'other:Editor': 'DATA_VIEW', 'oldap:Reader': 'DATA_VIEW' }
+			} });
+		}
+	});
+
+	const openEditor = async () => {
+		await page.goto('/en');
+		await expect(page.getByTitle('Resource class')).toHaveValue('test:Book');
+		// Enter the editor with an already restored administrator session.
+		await page.evaluate(() => {
+			const link = document.createElement('a');
+			link.href = '/en/admin/user/editor';
+			document.body.append(link);
+			link.click();
+		});
+		await expect(page.locator('#userid')).toHaveValue('editor');
+		await expect(page.getByRole('combobox').filter({ has: page.locator('option[value="DATA_VIEW"]') })).toHaveValue('DATA_VIEW');
+	};
+	await openEditor();
+	const save = async () => {
+		await page.keyboard.press('Tab');
+		await page.getByRole('button', { name: 'Modify', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'OK', exact: true }).click();
+	};
+	const password = 'Test-Only123';
+	await page.locator('#password1').fill(password);
+	await page.locator('#password2').fill('Different123!');
+	await save();
+	const error = page.getByRole('alertdialog');
+	await expect(error).toContainText('Passwords do not match!');
+	expect(updates).toEqual([]);
+	await error.getByRole('button', { name: 'close', exact: true }).click();
+
+	await page.locator('#password2').fill(password);
+	await save();
+	await expect.poll(() => updates).toEqual([{ password }]);
+	await expect(page.locator('#password1')).toHaveValue('');
+	await expect(page.locator('#password2')).toHaveValue('');
+
+	await openEditor();
+	await page.locator('#givenName').fill('Updated');
+	await save();
+	await expect.poll(() => updates).toEqual([{ password }, { givenName: 'Updated' }]);
+});
+
+test('signed-in users can change their own password and sign in again', async ({ page }) => {
+	const updates: unknown[] = [];
+	const password = 'Updated-Only123';
+	let finishGuest: () => void = () => {};
+	const guestGate = new Promise<void>(resolve => { finishGuest = resolve; });
+	await page.route('https://oldap.test/admin/auth/unknown', async route => {
+		await guestGate;
+		await route.fulfill({ status: 401, json: { message: 'Anonymous access disabled' } });
+	});
+	await page.route('https://oldap.test/admin/auth/tester', async route => {
+		expect(route.request().postDataJSON()).toEqual({ password });
+		await route.fulfill({ json: { message: 'Login successful', token, accessToken: token, tokenType: 'Bearer', expiresIn: 600 } });
+	});
+	await page.route('https://oldap.test/admin/user/tester', async route => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+		updates.push(route.request().postDataJSON());
+		return updates.length === 1
+			? route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+			: route.fulfill({ json: { message: 'User updated successfully' } });
+	});
+
+	await page.goto('/en');
+	await page.locator('img.avatar').click();
+	await page.getByRole('menuitem', { name: 'Change password' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Change password' });
+	const submit = dialog.getByRole('button', { name: 'Change password' });
+	await dialog.getByLabel('New password', { exact: true }).fill(password);
+	await dialog.getByLabel('Confirm new password').fill('Mismatch-Only123');
+	await submit.click();
+	await expect(dialog.getByRole('alert')).toContainText('do not match');
+	expect(updates).toEqual([]);
+
+	await dialog.getByLabel('Confirm new password').fill(password);
+	await submit.click();
+	await expect(dialog.getByRole('alert')).toContainText('could not be changed');
+	const guestRequest = page.waitForRequest('https://oldap.test/admin/auth/unknown');
+	await submit.click();
+	await guestRequest;
+	await expect(page.getByLabel('User ID')).toBeHidden();
+	finishGuest();
+	await expect(page.getByRole('status')).toContainText('Sign in with your new password');
+	const login = page.locator('form').filter({ has: page.locator('#userid') });
+	await login.locator('#userid').fill('tester');
+	await login.locator('#password').fill(password);
+	await login.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page.locator('img.avatar')).toBeVisible();
+	expect(updates).toEqual([{ password }, { password }]);
+});

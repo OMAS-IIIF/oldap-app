@@ -55,3 +55,17 @@ major versions. `@hey-api/json-schema-ref-parser` currently pins an affected
 upstream dependency includes the fixes. Check `npm install-scripts ls` after
 updates. The optional macOS `fsevents` install hook is denied; the package ships its
 native binary. Vite 8 no longer requires the old esbuild install-script approval.
+
+## Password recovery
+
+From the sign-in dialog, choose **Forgot password?**, then request a reset link by
+user ID or email. The API sends the link to the email address stored on the account.
+It expires after two hours. Requesting a new link replaces the previous one.
+
+The API selects the email link destination from the browser origin using
+`OLDAP_FRONTENDS_FILE`, or uses `OLDAP_PASSWORD_RESET_FRONTEND_URL` when no
+registry is configured. The shared OLDAP deployment can complete the reset on
+FasnachtsPage because both frontends use the same accounts. To use oldap-app as
+the email destination for a dedicated installation, configure its public origin
+and the `/password-reset` route in the API. Configure reset administrator
+credentials and SMTP delivery as described in the sibling oldap-api README.

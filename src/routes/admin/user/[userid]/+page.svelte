@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { newPasswordPattern } from '#lib/auth/passwordPolicy.ts';
 	import type { PageProps } from './$types';
 	import Textfield from '#lib/components/basic_gui/inputs/Textfield.svelte';
 	import { apiClient } from '#lib/shared/apiClient.ts';
@@ -52,7 +53,6 @@
 	const ncname_pattern: RegExp = /^[A-Za-z_][A-Za-z0-9._-]*$/;
 	const email_pattern: RegExp = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 	const iri_pattern: RegExp = /^(https?:\/\/|urn:)[^\s]+$/;
-	const password_pattern: RegExp = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
 
 	let user_in_projects = $state<ProjRef[]>([]);
 	let assignable_projects = $state<ProjRef[]>([]);
@@ -287,6 +287,19 @@
 		}
 	}
 
+	/** Validate a new password and its confirmation before submitting either user form. */
+	const passwords_are_valid = (): boolean => {
+		if (password1 !== password2) {
+			errorInfoStore.set(new OldapErrorInvalidValue('Passwords do not match!'));
+			return false;
+		}
+		if (!newPasswordPattern.test(password1)) {
+			errorInfoStore.set(new OldapErrorInvalidValue('Password is not valid!'));
+			return false;
+		}
+		return true;
+	};
+
 	const add_user = async () => {
 		confirmation_title = m.add_user();
 		confirmation_message = m.confirm_user_add({userid: userId.toString()});
@@ -317,14 +330,7 @@
 			errorInfoStore.set(new OldapErrorInvalidValue('Email is not valid!'));
 			return;
 		}
-		if (!(password_pattern as RegExp).test(password1)) {
-			errorInfoStore.set(new OldapErrorInvalidValue('Passwords is not valid!'));
-			return;
-		}
-		if (password1 !== password2) {
-			errorInfoStore.set(new OldapErrorInvalidValue('Passwords do not match!'));
-			return;
-		}
+		if (!passwords_are_valid()) return;
 		//
 		// build project membership and admin permissions for each project
 		//
@@ -390,6 +396,10 @@
 			inProjects?: {project: string, permissions: AdminPerm[] | null | Record<'add'|'del', AdminPerm[]> }[],
 			hasRole?: HasRole
 		} = {};
+		if (password1 || password2) {
+			if (!passwords_are_valid()) return;
+			userdata.password = password1;
+		}
 		if (userId !== user?.userId.toString()) {
 			userdata.userId = userId;
 		}
@@ -416,7 +426,8 @@
 		// check project membership
 		//
 		const p_iris = new Set(Object.keys(inProject));
-		const u_iris = new Set(user?.inProject?.map(x => x.project.toString()));
+		// Memberships outside this administrator's editable projects have no form controls.
+		const u_iris = new Set(user?.inProject?.map(x => x.project.toString()).filter(iri => iri in all_projects));
 
 		const new_iris = difference(p_iris, u_iris);
 		const removed_iris = difference(u_iris, p_iris);
@@ -477,56 +488,30 @@
 			delete userdata.inProjects;
 		}
 
-		//
-		// process roles
-		//
-		const u_roles = new Set<string>([]);
-		const u_roles_with_dperm: Record<string, string | null> = {}
-		Object.entries(user?.hasRole ?? {}).forEach(([role, dperm]) => {
-			u_roles_with_dperm[role] = dperm;
-			u_roles.add(role);
-		});
-
-		const n_roles = new Set<string>([]);
-		const n_roles_with_dperm: Record<string, string | null> = {}
-		Object.entries(user_roles).forEach(([role, is_set]) => {
-			if (is_set) {
-				n_roles.add(role);
-				n_roles_with_dperm[role] = selected_dperm[role] === 'None' ? null : selected_dperm[role];
-			}
-		});
-		if (n_roles.size == 0) { // all assigned roles have been removed!!
-			userdata.hasRole = null;
-		}
-		else if (u_roles.size == 0) { // User had no roles assigned  before
-			userdata.hasRole = n_roles_with_dperm;
-		}
-		else { // we have roles added and/or roles removed and/or roles changed
-			const add_roles = difference(n_roles, u_roles);
-			const del_roles = difference(u_roles, n_roles);
-			const tmpset = intersection(u_roles, n_roles);
-			const tmpmod = Array.from(tmpset).filter(x => u_roles_with_dperm[x] !== n_roles_with_dperm[x]);
-			const mod_roles = new Set<string>(tmpmod);
-			let tmp: HasRole = {}
-			if ((add_roles.size > 0) || (mod_roles.size > 0)) {
-				tmp['add'] = {}
-				for (const role of add_roles) {
-					tmp['add'][role] = n_roles_with_dperm[role] as DataPermissionString;
+		// Compare only roles represented by initialized controls. Other assignments stay intact.
+		const originalRoles = user?.hasRole ?? {};
+		const rolePatch: HasRoleUpdate = {};
+		for (const [role, assigned] of Object.entries(user_roles)) {
+			const selection = selected_dperm[role];
+			if (selection === undefined) continue;
+			if (assigned) {
+				const permission = selection === 'None' ? null : selection;
+				const previous = originalRoles[role];
+				if (!(role in originalRoles) || (previous?.replace(/^oldap:/, '') ?? null) !== permission) {
+					(rolePatch.add ??= {})[role] = permission;
 				}
-				for (const role of mod_roles) {
-					tmp['add'][role] = n_roles_with_dperm[role] as DataPermissionString;
-				}
-			}
-			if (del_roles.size > 0) {
-				tmp['del'] = Array.from(del_roles)
-			}
-			if ((tmp?.add && Object.keys(tmp.add).length > 0) || (tmp?.del && Object.keys(tmp.del).length > 0)) {
-				userdata.hasRole = tmp;
+			} else if (role in originalRoles) {
+				(rolePatch.del ??= []).push(role);
 			}
 		}
+		if (rolePatch.add || rolePatch.del) userdata.hasRole = rolePatch;
 
 		const user_post = api_notget_config(authinfo as AuthInfo, {userId: user?.userId.toString() || ''});
 		apiClient.postAdminUserByUserId({ ...user_post, body: userdata }).then((res) => {
+			if (userdata.password === password1 && password1 === password2) {
+				password1 = '';
+				password2 = '';
+			}
 			successInfoStore.set(`User "${userId}" modified successfully!`);
 		}).catch((error) => {
 			errorInfoStore.set(process_api_error(error as Error));
@@ -566,7 +551,7 @@
 		<Textfield type='text' label={m.user_id()} name="userid" id="userid" placeholder="user id" required={true}
 							 bind:value={userId} pattern={ncname_pattern} />
 		<Textfield type='password' label={m.password()} name="password" id="password1" placeholder="password"
-							 required={data?.userid === 'new'} bind:value={password1} pattern={password_pattern} />
+							 required={data?.userid === 'new'} bind:value={password1} pattern={newPasswordPattern} />
 		<Textfield type='password' label={m.password()} name="password" id="password2" placeholder="password"
 							 required={data?.userid === 'new'} bind:value={password2} validate={validate_password} />
 		<Textfield type='text' label={m.family_name()} name="familyName" id="familyName" placeholder="family name"

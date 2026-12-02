@@ -42,6 +42,7 @@
 - The application uses Svelte 5, SvelteKit, TypeScript, Tailwind CSS, and a generated Hey API Axios client with Zod 4 request/response validation for the sibling `oldap-api` OpenAPI contract.
 - Browser API origins come from `PUBLIC_API_URL`; server-side requests use `SERVER_API_URL` with the public URL as fallback.
 - Authentication work package 6 is implemented: short-lived access tokens remain in the non-persistent `authInfoStore`, named sessions are restored with the API-managed HttpOnly refresh cookie, concurrent `401` responses share one refresh, and requests retry at most once.
+- Password changes use the signed-in user menu or the admin user editor. Public recovery starts at `/forgot-password` and accepts API email links at `/password-reset`. The API selects the email frontend and owns token validation and delivery. See README.md for deployment settings.
 - Protected media delivery uses the purpose-specific, short-lived media JWT returned with each MediaObject. The token is appended only to image, video, derivative, and IIIF URLs; uploads, deletes, and API calls continue to use the access JWT.
 - User and project state use focused Svelte stores; failed refresh clears the named session and returns the application to anonymous OLDAP access.
 

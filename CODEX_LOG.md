@@ -1,3 +1,15 @@
+### Update 2026-12-02 14:32
+- Decisions: Use the existing user update and public recovery endpoints, the app's existing password policy, and API-owned email routing.
+- Implementation: Enabled signed-in password changes with reauthentication, preserved unrelated assignments in admin edits, and added localized recovery by user ID or email with one-time link confirmation.
+- Open: Verify delivery and sign-in with a dedicated test account after deployment.
+- Risks/Assumptions: The shared deployment directs recovery emails to FasnachtsPage. Browser workflows use a mocked API and never change live passwords.
+
+### Update 2026-11-27 01:01
+- Decisions: Apply the existing password policy to admin edits whenever either password field is filled.
+- Implementation: Send the confirmed password in the user patch, omit unrelated empty role changes and clear matching password drafts after success.
+- Open: None for the reported password-only update.
+- Risks/Assumptions: Verified against a mocked API with Playwright (mismatch, password-only and profile-only edits). All 65 unit tests pass and Svelte reports zero diagnostics.
+
 ### Update 2026-11-25 00:04
 - Decisions: Promote the Home-accepted 0.2.11 image to production after explicit user authorization and refreshed sudo credentials.
 - Implementation: Routine plan/apply/final unchanged plan, runtime versions and seven read-only browser checks pass. Only oldap-app/FasnachtsPage replaced; six siblings and API/Jena 1.2.4 retained. Published deployment receipt and rollback selection.

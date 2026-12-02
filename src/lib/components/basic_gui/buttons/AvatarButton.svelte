@@ -8,6 +8,7 @@
 		onclick = null,
 		id = null,
 		class: userClass = "",
+		ariaLabel = undefined as string | undefined,
 		ariaExpanded = null,
 		ariaHaspopup = null
 	} = $props();
@@ -22,7 +23,7 @@
 </script>
 
 <div class="relative inline-block text-left">
-	<button class={class_str}
+	<button aria-label={ariaLabel} class={class_str}
 					onclick={onclick || undefined}>
 		{#if src}
 			<img {id} class="{userClass} inline-block size-10 rounded-full" src={src} alt="" onerror={no_avatar} />
