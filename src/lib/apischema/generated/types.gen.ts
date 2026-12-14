@@ -254,6 +254,66 @@ export type ArchiveStructureInventoryResponse = {
     warnings: Array<ArchiveStructureWarning>;
 };
 
+export type ArchiveReturnMedia = {
+    mediaIri: ArchiveStructureIri;
+};
+
+export type ArchiveReturnLink = {
+    iri: ArchiveStructureIri;
+    label: string;
+};
+
+export type ArchiveReturnReview = {
+    mediaIri: ArchiveStructureIri;
+    revision: ArchiveStructureDigest;
+    targetFolders: Array<{
+        iri: ArchiveStructureIri;
+        label: string;
+        /**
+         * Grant restored to the destination workspace's default role.
+         */
+        defaultRolePermission?: 'DATA_UPDATE' | 'DATA_DELETE' | 'DATA_PERMISSIONS';
+    }>;
+    /**
+     * Visible working-folder links removed by the return.
+     */
+    references: Array<ArchiveReturnLink>;
+    /**
+     * Catalogue placements the actor may detach during the return.
+     */
+    archivePlacements: Array<ArchiveReturnLink>;
+    blockers: Array<{
+        label: string;
+        iri?: ArchiveStructureIri;
+        property?: string;
+        reason?: 'EXTERNAL_ASSET' | 'FOLDER_PERMISSION' | 'PLACEMENT_PERMISSION' | 'RESOURCE_USE' | 'ANNOTATED_MEDIUM';
+    }>;
+    /**
+     * A protected use blocks the return. Its identity is withheld.
+     */
+    hasHiddenBlockers: boolean;
+};
+
+export type ArchiveReturnRequest = {
+    mediaIri: ArchiveStructureIri;
+    targetFolderIri: ArchiveStructureIri;
+    revision: ArchiveStructureDigest;
+};
+
+export type ArchiveReturnResult = {
+    mediaIri: ArchiveStructureIri;
+    targetFolderIri: ArchiveStructureIri;
+};
+
+export type ArchiveReturnDraft = {
+    /**
+     * Retained archive fields in instance-read format, including structured dating.
+     */
+    properties: {
+        [key: string]: unknown;
+    };
+};
+
 export type ArchiveStructureIri = string;
 
 export type ArchiveStructureDigest = string;
@@ -264,6 +324,10 @@ export type ArchiveStructureOperationId = string;
 
 export type ArchiveStructureCapabilitiesResponse = {
     enabled: boolean;
+    /**
+     * Included only when requested. Instance and folder permissions are checked during review and apply.
+     */
+    supportsReturnToStaging?: boolean;
     canManageStructure: boolean;
     canCreateUnits: boolean;
     maxSourceFolders: 5000;
@@ -3233,7 +3297,7 @@ export type GetAdminProjectGetResponses = {
         /**
          * An Iri or a QName identifying the project
          */
-        projectIri?: string;
+        projectIri: string;
         /**
          * An Iri or QName describing the user
          */
@@ -3411,7 +3475,7 @@ export type PostAdminRoleByDefinedByProjectByRoleIdData = {
         label?: LangString | {
             add?: LangString;
             del?: LangString;
-        } | unknown;
+        } | null;
         comment?: LangString | {
             add?: LangString;
             del?: LangString;
@@ -4758,7 +4822,7 @@ export type GetAdminHlistByProjectByHlistidResponses = {
      */
     200: {
         [key: string]: unknown;
-    } | Array<unknown> | string | number | boolean | unknown;
+    } | Array<unknown> | string | number | boolean | null;
 };
 
 export type GetAdminHlistByProjectByHlistidResponse = GetAdminHlistByProjectByHlistidResponses[keyof GetAdminHlistByProjectByHlistidResponses];
@@ -5598,6 +5662,10 @@ export type PostDataSearchByProjectData = {
          */
         resClass?: string;
         /**
+         * Optional root resource IRIs or QNames. Narrows candidates before ordinary permissions, filters, counts, sorting and paging; never grants access. Empty array matches nothing. POST only; null is invalid.
+         */
+        resourceIris?: Array<string>;
+        /**
          * Conjunctive same-reifier groups. Requires resClass (or class route) and RDF 1.2. POST only.
          */
         annotationFilter?: Array<AnnotationFilter>;
@@ -5789,6 +5857,10 @@ export type PostDataSearchByProjectClassByResclassData = {
          * Legacy name for ftField. Expects a Lucene field name/NCName, not a QName.
          */
         ftProperty?: string;
+        /**
+         * Optional root resource IRIs or QNames. Narrows candidates before ordinary permissions, filters, counts, sorting and paging; never grants access. Empty array matches nothing. POST only; null is invalid.
+         */
+        resourceIris?: Array<string>;
         /**
          * Conjunctive same-reifier groups. Requires resClass (or class route) and RDF 1.2. POST only.
          */
@@ -6173,6 +6245,58 @@ export type PostDataSummariesByProjectResponses = {
 
 export type PostDataSummariesByProjectResponse = PostDataSummariesByProjectResponses[keyof PostDataSummariesByProjectResponses];
 
+export type DeleteStagingByProjectTrashMediaByInstiriData = {
+    body?: never;
+    path: {
+        project: string;
+        instiri: string;
+    };
+    query: {
+        expectedAssetId: string;
+        expectedTrashFolderIri: string;
+    };
+    url: '/staging/{project}/trash-media/{instiri}';
+};
+
+export type DeleteStagingByProjectTrashMediaByInstiriErrors = {
+    /**
+     * Invalid or missing precondition
+     */
+    400: unknown;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Insufficient permission
+     */
+    403: unknown;
+    /**
+     * Resource or project not found
+     */
+    404: unknown;
+    /**
+     * Resource identity or membership changed or resource is in use
+     */
+    409: unknown;
+    /**
+     * Coordination unavailable
+     */
+    503: unknown;
+};
+
+export type DeleteStagingByProjectTrashMediaByInstiriResponses = {
+    /**
+     * Confirmed identity of the deleted resource and asset
+     */
+    200: {
+        iri: string;
+        assetId: string;
+    };
+};
+
+export type DeleteStagingByProjectTrashMediaByInstiriResponse = DeleteStagingByProjectTrashMediaByInstiriResponses[keyof DeleteStagingByProjectTrashMediaByInstiriResponses];
+
 export type DeleteDataByProjectByInstiriData = {
     body?: never;
     path: {
@@ -6326,6 +6450,112 @@ export type PostDataByProjectByInstiriResponses = {
 };
 
 export type PostDataByProjectByInstiriResponse = PostDataByProjectByInstiriResponses[keyof PostDataByProjectByInstiriResponses];
+
+export type ArchiveMediaLinkTargetsData = {
+    body?: never;
+    path: {
+        project: string;
+    };
+    query?: {
+        /**
+         * Any readable archive unit in the requested tree.
+         */
+        archiveUnitIri?: string;
+        /**
+         * Configured publication root class as a QName or absolute IRI.
+         */
+        rootClassIri?: string;
+        q?: string;
+        offset?: number;
+        limit?: number;
+    };
+    url: '/archive/{project}/media-link-targets';
+};
+
+export type ArchiveMediaLinkTargetsErrors = {
+    /**
+     * Invalid parameters, unsupported class or missing archive relationships.
+     */
+    400: unknown;
+    /**
+     * Authentication required.
+     */
+    401: unknown;
+    /**
+     * Project not found.
+     */
+    404: unknown;
+    /**
+     * Archive configuration or database unavailable.
+     */
+    503: unknown;
+};
+
+export type ArchiveMediaLinkTargetsResponses = {
+    /**
+     * One page of unique entries. Cache-Control no-store.
+     */
+    200: {
+        hasMore: boolean;
+        items: Array<{
+            iri: string;
+            /**
+             * Configured publication root class QName.
+             */
+            rootClassIri: string;
+            'schema:name': Array<string>;
+        }>;
+    };
+};
+
+export type ArchiveMediaLinkTargetsResponse = ArchiveMediaLinkTargetsResponses[keyof ArchiveMediaLinkTargetsResponses];
+
+export type ArchiveMediaPlacementUnitsData = {
+    body?: never;
+    path: {
+        project: string;
+    };
+    query?: never;
+    url: '/archive/{project}/media-placement-units';
+};
+
+export type ArchiveMediaPlacementUnitsErrors = {
+    /**
+     * Archive policy is not enabled for this project.
+     */
+    400: unknown;
+    /**
+     * Authentication required.
+     */
+    401: unknown;
+    /**
+     * Project not found.
+     */
+    404: unknown;
+    /**
+     * Archive configuration or database unavailable.
+     */
+    503: unknown;
+};
+
+export type ArchiveMediaPlacementUnitsResponses = {
+    /**
+     * Permission-filtered archive forest. Cache-Control no-store.
+     */
+    200: {
+        items: Array<{
+            iri: string;
+            canAttachMedia: boolean;
+            'schema:name'?: Array<string>;
+            'schema:identifier'?: string;
+            'shared:parentArchiveUnit'?: string;
+            'shared:archiveLevel'?: string;
+            'schema:position'?: string;
+        }>;
+    };
+};
+
+export type ArchiveMediaPlacementUnitsResponse = ArchiveMediaPlacementUnitsResponses[keyof ArchiveMediaPlacementUnitsResponses];
 
 export type ArchivePlacementStatusData = {
     body: {
@@ -6542,6 +6772,68 @@ export type DeleteEmptyStagingAreaResponses = {
 };
 
 export type DeleteEmptyStagingAreaResponse = DeleteEmptyStagingAreaResponses[keyof DeleteEmptyStagingAreaResponses];
+
+export type PostArchiveByProjectCatalogueImageByInstiriData = {
+    body: {
+        archiveUnitIri: string;
+        expectedSourceClass: string;
+        targetClass: string;
+        draftStatus: string;
+        expectedModificationDate: string;
+        properties: {
+            [key: string]: unknown;
+        };
+    };
+    path: {
+        project: string;
+        instiri: string;
+    };
+    query?: never;
+    url: '/archive/{project}/catalogue-image/{instiri}';
+};
+
+export type PostArchiveByProjectCatalogueImageByInstiriErrors = {
+    /**
+     * Invalid request, image, archive unit or metadata
+     */
+    400: unknown;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Required editing, publication or resource permission is missing
+     */
+    403: unknown;
+    /**
+     * Resource not found
+     */
+    404: unknown;
+    /**
+     * Source changed since the editor was opened
+     */
+    409: unknown;
+    /**
+     * Request exceeds 256 KiB
+     */
+    413: unknown;
+    /**
+     * Configuration or coordination unavailable
+     */
+    503: unknown;
+};
+
+export type PostArchiveByProjectCatalogueImageByInstiriResponses = {
+    /**
+     * The committed catalogue image
+     */
+    200: {
+        iri: string;
+        resourceClass: string;
+    };
+};
+
+export type PostArchiveByProjectCatalogueImageByInstiriResponse = PostArchiveByProjectCatalogueImageByInstiriResponses[keyof PostArchiveByProjectCatalogueImageByInstiriResponses];
 
 export type PostDataByProjectByInstiriTransformData = {
     body: InstanceTransformData;
@@ -8258,7 +8550,12 @@ export type ArchiveStructureCapabilitiesData = {
          */
         project: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Include the optional return-to-staging capability in this response.
+         */
+        includeReturnToStaging?: boolean;
+    };
     url: '/archive/{project}/structure/capabilities';
 };
 
@@ -8880,3 +9177,159 @@ export type PublicationOperationResponses = {
 };
 
 export type PublicationOperationResponse = PublicationOperationResponses[keyof PublicationOperationResponses];
+
+export type ArchiveReturnPreviewData = {
+    body: ArchiveReturnMedia;
+    path: {
+        project: string;
+    };
+    query?: never;
+    url: '/archive/{project}/return-to-staging/preview';
+};
+
+export type ArchiveReturnPreviewErrors = {
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    400: ArchiveStructureError;
+    /**
+     * Authentication required.
+     */
+    401: unknown;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    403: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    404: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    409: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    413: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    503: ArchiveStructureError;
+};
+
+export type ArchiveReturnPreviewError = ArchiveReturnPreviewErrors[keyof ArchiveReturnPreviewErrors];
+
+export type ArchiveReturnPreviewResponses = {
+    /**
+     * Authorized result. Responses use Cache-Control no-store.
+     */
+    200: ArchiveReturnReview;
+};
+
+export type ArchiveReturnPreviewResponse = ArchiveReturnPreviewResponses[keyof ArchiveReturnPreviewResponses];
+
+export type ArchiveReturnApplyData = {
+    body: ArchiveReturnRequest;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        project: string;
+    };
+    query?: never;
+    url: '/archive/{project}/return-to-staging/apply';
+};
+
+export type ArchiveReturnApplyErrors = {
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    400: ArchiveStructureError;
+    /**
+     * Authentication required.
+     */
+    401: unknown;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    403: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    404: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    409: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    413: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    503: ArchiveStructureError;
+};
+
+export type ArchiveReturnApplyError = ArchiveReturnApplyErrors[keyof ArchiveReturnApplyErrors];
+
+export type ArchiveReturnApplyResponses = {
+    /**
+     * Authorized result. Responses use Cache-Control no-store.
+     */
+    200: ArchiveReturnResult;
+};
+
+export type ArchiveReturnApplyResponse = ArchiveReturnApplyResponses[keyof ArchiveReturnApplyResponses];
+
+export type ArchiveReturnDraftData = {
+    body: ArchiveReturnMedia;
+    path: {
+        project: string;
+    };
+    query?: never;
+    url: '/archive/{project}/return-to-staging/draft';
+};
+
+export type ArchiveReturnDraftErrors = {
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    400: ArchiveStructureError;
+    /**
+     * Authentication required.
+     */
+    401: unknown;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    403: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    404: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    409: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    413: ArchiveStructureError;
+    /**
+     * Return request rejected or commit outcome unknown. Review again after a conflict.
+     */
+    503: ArchiveStructureError;
+};
+
+export type ArchiveReturnDraftError = ArchiveReturnDraftErrors[keyof ArchiveReturnDraftErrors];
+
+export type ArchiveReturnDraftResponses = {
+    /**
+     * Authorized result. Responses use Cache-Control no-store.
+     */
+    200: ArchiveReturnDraft;
+};
+
+export type ArchiveReturnDraftResponse = ArchiveReturnDraftResponses[keyof ArchiveReturnDraftResponses];

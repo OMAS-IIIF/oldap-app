@@ -49,6 +49,10 @@ starts `node build`. Publishing and deployment are separate release operations.
 
 ## Dependency maintenance
 
+ESLint and the OpenAPI generator use the `cross-spawn` 7.1.2 override for
+Windows command escaping (CVE-2026-137197). Remove it once both dependency
+paths resolve to patched versions without the override.
+
 Use coordinated framework/client upgrades and review audit findings before changing
 major versions. `@hey-api/json-schema-ref-parser` currently pins an affected
 `js-yaml`; a scoped override selects patched `4.3.2`. Remove the override when the

@@ -112,6 +112,10 @@ export const zArchiveStructureWarning = z.object({
     message: z.string().min(1).max(500)
 }).catchall(z.never());
 
+export const zArchiveReturnDraft = z.object({
+    properties: z.record(z.string(), z.unknown())
+}).catchall(z.never());
+
 export const zArchiveStructureIri = z.url().max(2048).regex(/^(https?:\/\/|urn:)[^\s<>"{}|\\^`]+$/);
 
 export const zArchiveStructureProposalRequest = z.object({
@@ -177,6 +181,20 @@ export const zArchiveStructureInventoryEntry = z.intersection(z.union([
     canDeleteMedia: z.boolean()
 }).catchall(z.never()));
 
+export const zArchiveReturnMedia = z.object({
+    mediaIri: zArchiveStructureIri
+}).catchall(z.never());
+
+export const zArchiveReturnLink = z.object({
+    iri: zArchiveStructureIri,
+    label: z.string()
+}).catchall(z.never());
+
+export const zArchiveReturnResult = z.object({
+    mediaIri: zArchiveStructureIri,
+    targetFolderIri: zArchiveStructureIri
+}).catchall(z.never());
+
 export const zArchiveStructureDigest = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const zArchiveStructureFolderRow = z.object({
@@ -240,6 +258,41 @@ export const zArchiveStructureInventoryResponse = z.object({
     warnings: z.array(zArchiveStructureWarning).max(100)
 }).catchall(z.never());
 
+export const zArchiveReturnReview = z.object({
+    mediaIri: zArchiveStructureIri,
+    revision: zArchiveStructureDigest,
+    targetFolders: z.array(z.object({
+        iri: zArchiveStructureIri,
+        label: z.string(),
+        defaultRolePermission: z.enum([
+            'DATA_UPDATE',
+            'DATA_DELETE',
+            'DATA_PERMISSIONS'
+        ]).optional()
+    }).catchall(z.never())),
+    references: z.array(zArchiveReturnLink),
+    archivePlacements: z.array(zArchiveReturnLink),
+    blockers: z.array(z.object({
+        label: z.string(),
+        iri: zArchiveStructureIri.optional(),
+        property: z.string().optional(),
+        reason: z.enum([
+            'EXTERNAL_ASSET',
+            'FOLDER_PERMISSION',
+            'PLACEMENT_PERMISSION',
+            'RESOURCE_USE',
+            'ANNOTATED_MEDIUM'
+        ]).optional()
+    }).catchall(z.never())),
+    hasHiddenBlockers: z.boolean()
+}).catchall(z.never());
+
+export const zArchiveReturnRequest = z.object({
+    mediaIri: zArchiveStructureIri,
+    targetFolderIri: zArchiveStructureIri,
+    revision: zArchiveStructureDigest
+}).catchall(z.never());
+
 export const zArchiveStructureRevision = zArchiveStructureDigest;
 
 export const zArchiveStructureOperationId = z.uuid();
@@ -260,6 +313,7 @@ export const zArchiveStructureApplyResponse = z.object({
 
 export const zArchiveStructureCapabilitiesResponse = z.object({
     enabled: z.boolean(),
+    supportsReturnToStaging: z.boolean().optional(),
     canManageStructure: z.boolean(),
     canCreateUnits: z.boolean(),
     maxSourceFolders: z.literal(5000),
@@ -2255,7 +2309,7 @@ export const zGetAdminProjectGetQuery = z.object({
  * OK
  */
 export const zGetAdminProjectGetResponse = z.object({
-    projectIri: z.string().optional(),
+    projectIri: z.string(),
     creator: z.string().optional(),
     created: z.iso.datetime({ offset: true }).optional(),
     contributor: z.string().optional(),
@@ -2318,9 +2372,8 @@ export const zPostAdminRoleByDefinedByProjectByRoleIdBody = z.object({
         z.object({
             add: zLangString.optional(),
             del: zLangString.optional()
-        }).passthrough(),
-        z.unknown()
-    ]).optional(),
+        }).passthrough()
+    ]).nullish(),
     comment: z.union([
         zLangString,
         z.object({
@@ -2805,9 +2858,8 @@ export const zGetAdminHlistByProjectByHlistidResponse = z.union([
     z.array(z.unknown()),
     z.string(),
     z.number(),
-    z.boolean(),
-    z.unknown()
-]);
+    z.boolean()
+]).nullable();
 
 export const zPostAdminHlistByProjectByHlistidBody = z.object({
     prefLabel: z.union([
@@ -3109,6 +3161,7 @@ export const zPostDataSearchByProjectBody = z.object({
     ftField: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.-]*$/).optional(),
     ftProperty: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.-]*$/).optional(),
     resClass: z.string().regex(/^([A-Za-z_][A-Za-z0-9:_-]*:)?[A-Za-z_][A-Za-z0-9:_-]*$/).optional(),
+    resourceIris: z.array(z.string().min(1)).max(10000).optional(),
     annotationFilter: z.array(zAnnotationFilter).optional(),
     includeAnnotations: z.boolean().optional().default(false),
     includeProperties: z.array(z.string()).optional(),
@@ -3184,6 +3237,7 @@ export const zPostDataSearchByProjectClassByResclassBody = z.object({
     searchString: z.string().optional(),
     ftField: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.-]*$/).optional(),
     ftProperty: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.-]*$/).optional(),
+    resourceIris: z.array(z.string().min(1)).max(10000).optional(),
     annotationFilter: z.array(zAnnotationFilter).optional(),
     includeAnnotations: z.boolean().optional().default(false),
     includeProperties: z.array(z.string()).optional(),
@@ -3320,6 +3374,24 @@ export const zPostDataSummariesByProjectPath = z.object({
  */
 export const zPostDataSummariesByProjectResponse = zResourceSummaryResponse;
 
+export const zDeleteStagingByProjectTrashMediaByInstiriPath = z.object({
+    project: z.string(),
+    instiri: z.string()
+}).passthrough();
+
+export const zDeleteStagingByProjectTrashMediaByInstiriQuery = z.object({
+    expectedAssetId: z.string(),
+    expectedTrashFolderIri: z.string()
+}).passthrough();
+
+/**
+ * Confirmed identity of the deleted resource and asset
+ */
+export const zDeleteStagingByProjectTrashMediaByInstiriResponse = z.object({
+    iri: z.string(),
+    assetId: z.string()
+}).passthrough();
+
 export const zDeleteDataByProjectByInstiriPath = z.object({
     project: z.string(),
     instiri: z.string()
@@ -3354,6 +3426,49 @@ export const zPostDataByProjectByInstiriPath = z.object({
  */
 export const zPostDataByProjectByInstiriResponse = z.object({
     message: z.string().optional()
+}).passthrough();
+
+export const zArchiveMediaLinkTargetsPath = z.object({
+    project: z.string()
+}).passthrough();
+
+export const zArchiveMediaLinkTargetsQuery = z.object({
+    archiveUnitIri: z.string().min(1).optional(),
+    rootClassIri: z.string().min(1).optional(),
+    q: z.string().max(200).optional().default(''),
+    offset: z.int().gte(0).lte(2147483647).optional().default(0),
+    limit: z.int().gte(1).lte(100).optional().default(25)
+}).passthrough();
+
+/**
+ * One page of unique entries. Cache-Control no-store.
+ */
+export const zArchiveMediaLinkTargetsResponse = z.object({
+    hasMore: z.boolean(),
+    items: z.array(z.object({
+        iri: z.string(),
+        rootClassIri: z.string(),
+        'schema:name': z.array(z.string())
+    }).passthrough())
+}).passthrough();
+
+export const zArchiveMediaPlacementUnitsPath = z.object({
+    project: z.string()
+}).passthrough();
+
+/**
+ * Permission-filtered archive forest. Cache-Control no-store.
+ */
+export const zArchiveMediaPlacementUnitsResponse = z.object({
+    items: z.array(z.object({
+        iri: z.string(),
+        canAttachMedia: z.boolean(),
+        'schema:name': z.array(z.string()).optional(),
+        'schema:identifier': z.string().optional(),
+        'shared:parentArchiveUnit': z.string().optional(),
+        'shared:archiveLevel': z.string().optional(),
+        'schema:position': z.string().optional()
+    }).passthrough())
 }).passthrough();
 
 export const zArchivePlacementStatusBody = z.object({
@@ -3427,6 +3542,28 @@ export const zDeleteEmptyStagingAreaPath = z.object({
 export const zDeleteEmptyStagingAreaResponse = z.object({
     message: z.string(),
     stagingAreaIri: z.string()
+}).passthrough();
+
+export const zPostArchiveByProjectCatalogueImageByInstiriBody = z.object({
+    archiveUnitIri: z.string(),
+    expectedSourceClass: z.string(),
+    targetClass: z.string(),
+    draftStatus: z.string(),
+    expectedModificationDate: z.iso.datetime({ offset: true }),
+    properties: z.record(z.string(), z.unknown())
+}).catchall(z.never());
+
+export const zPostArchiveByProjectCatalogueImageByInstiriPath = z.object({
+    project: z.string(),
+    instiri: z.string()
+}).passthrough();
+
+/**
+ * The committed catalogue image
+ */
+export const zPostArchiveByProjectCatalogueImageByInstiriResponse = z.object({
+    iri: z.string(),
+    resourceClass: z.string()
 }).passthrough();
 
 export const zPostDataByProjectByInstiriTransformBody = zInstanceTransformData;
@@ -3890,6 +4027,10 @@ export const zArchiveStructureCapabilitiesPath = z.object({
     project: z.string()
 }).passthrough();
 
+export const zArchiveStructureCapabilitiesQuery = z.object({
+    includeReturnToStaging: z.boolean().optional().default(false)
+}).passthrough();
+
 /**
  * Successful operation.
  */
@@ -4045,3 +4186,40 @@ export const zPublicationOperationPath = z.object({
  * Successful operation
  */
 export const zPublicationOperationResponse = zPublicationResult;
+
+export const zArchiveReturnPreviewBody = zArchiveReturnMedia;
+
+export const zArchiveReturnPreviewPath = z.object({
+    project: z.string()
+}).passthrough();
+
+/**
+ * Authorized result. Responses use Cache-Control no-store.
+ */
+export const zArchiveReturnPreviewResponse = zArchiveReturnReview;
+
+export const zArchiveReturnApplyBody = zArchiveReturnRequest;
+
+export const zArchiveReturnApplyHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+}).passthrough();
+
+export const zArchiveReturnApplyPath = z.object({
+    project: z.string()
+}).passthrough();
+
+/**
+ * Authorized result. Responses use Cache-Control no-store.
+ */
+export const zArchiveReturnApplyResponse = zArchiveReturnResult;
+
+export const zArchiveReturnDraftBody = zArchiveReturnMedia;
+
+export const zArchiveReturnDraftPath = z.object({
+    project: z.string()
+}).passthrough();
+
+/**
+ * Authorized result. Responses use Cache-Control no-store.
+ */
+export const zArchiveReturnDraftResponse = zArchiveReturnDraft;

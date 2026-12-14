@@ -1,7 +1,7 @@
 {
 	"name": "oldap-app",
 	"private": true,
-	"version": "0.2.12",
+	"version": "0.2.13",
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
@@ -61,6 +61,7 @@
 		"node": ">=22.18.0"
 	},
 	"overrides": {
+		"cross-spawn": "7.1.2",
 		"@hey-api/json-schema-ref-parser": {
 			"js-yaml": "4.3.2"
 		}

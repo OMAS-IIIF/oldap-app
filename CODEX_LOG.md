@@ -1,3 +1,15 @@
+### Update 2026-12-14 21:16
+- Decisions: Release oldap-app 0.2.13 for the Home rollout. Preserve previous version tags and latest.
+- Implementation: Include the cross-spawn override and regenerate the TypeScript SDK, types and validators from the sibling OLDAP API contract.
+- Open: Publish and verify the AMD64/ARM64 image before Home activation.
+- Risks/Assumptions: Clean install, production audit, typecheck, 65 unit tests, 36 mocked browser tests and build passed. The low-severity development advisory remains.
+
+### Update 2026-12-13 23:41
+- Decisions: Override cross-spawn for Windows command escaping in development tools.
+- Implementation: Pinned 7.1.2 for ESLint and Hey API. Clean install, SDK generation, ESLint environment check, Svelte check and all 65 tests passed on macOS.
+- Open: One unrelated low-severity minimatch advisory remains in development dependencies.
+- Risks/Assumptions: Production audit clean. Windows execution was not tested.
+
 ### Update 2026-12-02 17:03
 - Decisions: Deploy v0.2.12 to production using an app-only digest selection.
 - Implementation: Published ed1a120 for AMD64/ARM64 and activated lrosenth/oldap-app@sha256:0b36f3a72a1c0808fdcce2a8149b88f7a9fe2bcd1d0a5d8797d12839fda9f833. Confirmed the live version, login-to-recovery navigation, token forms, no-store/referrer headers and API 1.2.8/Jena health. Only oldap-app restarted and the final deployment plan was unchanged.
