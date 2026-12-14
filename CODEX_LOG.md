@@ -1,3 +1,9 @@
+### Update 2026-12-14 21:18
+- Decisions: Accept the version-only 0.2.13 image for Home.
+- Implementation: Published e9ee128/tag v0.2.13 as lrosenth/oldap-app@sha256:28d0eff7a91b780b85f6b28f45b73a96b7b64856f027b888cae6bdf7bb8dc2fe. Registry and isolated AMD64/ARM64 smoke checks passed for Node 24.24.0, package version, English/German HTML and public/private runtime endpoint isolation.
+- Open: Home activation is coordinated in oldap-setup. GitHub reported 34 dependency alerts on push, not reconciled against the clean npm production audit.
+- Risks/Assumptions: No live API calls in image acceptance. The latest tag remains unchanged.
+
 ### Update 2026-12-14 21:16
 - Decisions: Release oldap-app 0.2.13 for the Home rollout. Preserve previous version tags and latest.
 - Implementation: Include the cross-spawn override and regenerate the TypeScript SDK, types and validators from the sibling OLDAP API contract.
