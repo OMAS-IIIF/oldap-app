@@ -1,3 +1,9 @@
+### Update 2026-12-19 00:39
+- Decisions: Limit default grants for the public role to None, DATA_RESTRICTED or DATA_VIEW when creating and editing users.
+- Implementation: Share the allowlist across the selector and submission guard, warn about legacy write defaults in all four locales and require explicit correction. Deduplicate role controls and keep existing project permission comparisons.
+- Open: Local change only. Build, Svelte checks, targeted ESLint, 65 unit tests and two mocked user administration browser tests passed.
+- Risks/Assumptions: API enforcement remains necessary for clients outside this UI. Existing users and resource grants are untouched.
+
 ### Update 2026-12-14 21:18
 - Decisions: Accept the version-only 0.2.13 image for Home.
 - Implementation: Published e9ee128/tag v0.2.13 as lrosenth/oldap-app@sha256:28d0eff7a91b780b85f6b28f45b73a96b7b64856f027b888cae6bdf7bb8dc2fe. Registry and isolated AMD64/ARM64 smoke checks passed for Node 24.24.0, package version, English/German HTML and public/private runtime endpoint isolation.

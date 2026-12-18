@@ -115,6 +115,7 @@
 	"modify_role": "Modifier le rôle d'administration",
 	"modify_project": "Modifier les données du projet",
 	"modify_resource": "Modifier la ressource",
+	"invalid_role_default": "Le droit par défaut de {role} est invalide. Choisissez un droit de lecture ou None.",
 	"modify_user": "Modifier les données utilisateur",
 	"move_node": "Déplacer le nœud",
 	"move_node_2": "Voulez-vous vraiment déplacer le nœud \"{nodename}\" et tous les nœuds sous-jacents ?",

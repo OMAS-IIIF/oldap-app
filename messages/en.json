@@ -115,6 +115,7 @@
 	"modify_role": "Change role",
 	"modify_project": "Change project data",
 	"modify_resource": "Modify resource",
+	"invalid_role_default": "The default permission for {role} is invalid. Select a read permission or None.",
 	"modify_user": "Change user data",
 	"move_node": "Move node",
 	"move_node_2": "Do you really want to move the \"{nodename}\" node and all the nodes below it?",

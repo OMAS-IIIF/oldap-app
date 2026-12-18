@@ -115,6 +115,7 @@
 	"modify_role": "Modifica dell ruolo d'autorizzazione",
 	"modify_project": "Modifica dei dati del progetto",
 	"modify_resource": "Modificare la risorsa",
+	"invalid_role_default": "Il permesso predefinito per {role} non è valido. Selezionare un permesso di lettura o None.",
 	"modify_user": "Modifica dei dati utente",
 	"move_node": "Spostare il nodo",
 	"move_node_2": "Si vuole davvero spostare il nodo \"{nodename}\" e tutti i nodi sottostanti?",

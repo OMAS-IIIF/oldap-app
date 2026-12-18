@@ -29,7 +29,7 @@
 	import { OldapRole } from '#lib/oldap/classes/role.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { convertToLanguage, Language } from '#lib/oldap/enums/language.ts';
-	import { DataPermission, dataPermissionAsString } from '#lib/oldap/enums/data_permissions.ts';
+	import { DataPermission } from '#lib/oldap/enums/data_permissions.ts';
 	import { OldapErrorInvalidValue } from '#lib/oldap/errors/OldapErrorInvalidValue.ts';
 	import { successInfoStore } from '#lib/stores/successinfo.ts';
 	import { difference, intersection } from '#lib/helpers/setops.ts';
@@ -37,7 +37,6 @@
 	import { goto_page } from '#lib/helpers/goto_page.ts';
 	import Confirmation from '#lib/components/basic_gui/dialogs/Confirmation.svelte';
 	import { getProjectsOfUser } from '#lib/helpers/get_projects_of_user.ts';
-	import DropdownField from '#lib/components/basic_gui/inputs/DropdownField.svelte';
 
 	type ProjRef = {iri: string, sname: string};
 	type CheckedState = {[key: string]: Record<AdminPermission, boolean>};
@@ -101,9 +100,27 @@
 		authinfo = data;
 	});
 
-	const data_permission_list: string[] = ["None", ...Object.keys(DataPermission)] as const;
-	//let selected_data_permission = $state<string>(data_permission_list[0]);
-	let selected_dperm = $state<Record<string, DataPermissionString | "None">>({});
+	type DefaultPermission = DataPermissionString | 'None';
+	const allDefaults: DefaultPermission[] = ['None', ...Object.keys(DataPermission) as DataPermissionString[]];
+	const publicDefaults: DefaultPermission[] = ['None', 'DATA_RESTRICTED', 'DATA_VIEW'];
+	let selected_dperm = $state<Record<string, DefaultPermission>>({});
+
+	/** The public role can only grant read access to newly created resources. */
+	function defaultOptions(iri: string): readonly DefaultPermission[] {
+		return iri === 'oldap:Unknown' || iri === 'http://oldap.org/base#Unknown'
+			? publicDefaults : allDefaults;
+	}
+
+	/** Reject legacy or manipulated selections before either form builds its payload. */
+	function validRoleDefaults(): boolean {
+		for (const [iri, assigned] of Object.entries(user_roles)) {
+			if (assigned && !defaultOptions(iri).includes(selected_dperm[iri])) {
+				errorInfoStore.set(new OldapErrorInvalidValue(m.invalid_role_default({ role: iri })));
+				return false;
+			}
+		}
+		return true;
+	}
 
 	function scrollToTop() {
 		if (topwin) {
@@ -131,7 +148,7 @@
 		let role_iris: string[] = [];
 		try {
 			const results2 = await Promise.all(promises2);
-			role_iris = results2.flat();
+			role_iris = [...new Set(results2.flat())];
 		}
 		catch (error) {
 			return Promise.reject(error);
@@ -240,12 +257,13 @@
 	});
 
 	$effect(() => {
-		const _ = userId;
-		process_permissions().then((res) => {
+		// Reload assignments when editing a different user.
+		void userId;
+		process_permissions().then(() => {
 			selected_dperm = Object.fromEntries(
 				roles.map(r => {
 					const iri = r.roleIri.toString();
-					const v = (user?.hasRole as any)?.[iri] as string | null | undefined; // e.g. "oldap:DATA_VIEW"
+					const v = user?.hasRole?.[iri];
 					const permission = (Object.keys(DataPermission) as DataPermissionString[])
 						.find((key) => key === v?.replace(/^oldap:/, ''));
 					return [iri, user_roles[iri] ? permission ?? 'None' : 'None'] as const;
@@ -304,7 +322,7 @@
 		confirmation_title = m.add_user();
 		confirmation_message = m.confirm_user_add({userid: userId.toString()});
 		const ok = await confirmation_dialog.open();
-		if (!ok) return;
+		if (!ok || !validRoleDefaults()) return;
 
 		//
 		// check validity of user data...
@@ -384,7 +402,7 @@
 		confirmation_title = m.modify_user();
 		confirmation_message = m.confirm_user_modify({userid: user?.userId.toString() || ''});
 		const ok = await confirmation_dialog.open();
-		if (!ok) return;
+		if (!ok || !validRoleDefaults()) return;
 
 		let userdata: {
 			userId?: string,
@@ -453,23 +471,11 @@
 		}
 		// modify (if necessary) existing inProject permissions
 		for (const iri of other_iris) {
-			let u_perms = new Set<AdminPerm>(); // permissions previously set for this project iri
-			let n_perms = new Set<AdminPerm>(); // permissions set in GUI for this project iri
-			if (user?.inProject) {
-				const pp = user.inProject.find(x => x.project.toString() === iri);
-				if (pp) {
-					for (const perm of pp.permissions) {
-						const tmp = perm.split(':');
-						u_perms.add(tmp[1] as AdminPerm);
-					}
-				}
-			}
-			Object.entries(inProject[iri]).forEach(([perm, is_set]) => {
-				if (is_set) {
-					const tmp = perm.split(':');
-					n_perms.add(tmp[1] as AdminPerm);
-				}
-			});
+			const originalProject = user?.inProject?.find(x => x.project.toString() === iri);
+			const u_perms = new Set((originalProject?.permissions ?? []).map(perm => perm.split(':')[1] as AdminPerm));
+			const n_perms = new Set(Object.entries(inProject[iri])
+				.filter(([, selected]) => selected)
+				.map(([perm]) => perm.split(':')[1] as AdminPerm));
 			// now find out which permissions are to be added and deleted for this iri...
 			const new_perms = difference(n_perms, u_perms);
 			const del_perms = difference(u_perms, n_perms);
@@ -507,7 +513,7 @@
 		if (rolePatch.add || rolePatch.del) userdata.hasRole = rolePatch;
 
 		const user_post = api_notget_config(authinfo as AuthInfo, {userId: user?.userId.toString() || ''});
-		apiClient.postAdminUserByUserId({ ...user_post, body: userdata }).then((res) => {
+		apiClient.postAdminUserByUserId({ ...user_post, body: userdata }).then(() => {
 			if (userdata.password === password1 && password1 === password2) {
 				password1 = '';
 				password2 = '';
@@ -526,7 +532,7 @@
 		<span>
 			<DropdownButton bind:isOpen={addProjOpen} buttonText="Add project" name="add-proj-menu" class="text-xs">
 				<DropdownMenu bind:isOpen={addProjOpen} name="add-proj-menu" id="add-proj-menu-id" size="" transparent={false}>
-				{#each assignable_projects as p_ref}
+				{#each assignable_projects as p_ref (p_ref.iri)}
 					<DropdownButtonItem bind:isOpen={addProjOpen} onclick={() => {add_project(p_ref)}}>{p_ref.sname}</DropdownButtonItem>
 				{/each}
 				</DropdownMenu>
@@ -631,7 +637,7 @@
 
 			</TableHeader>
 			<TableBody>
-				{#each user_in_projects as p_ref}
+				{#each user_in_projects as p_ref (p_ref.iri)}
 					<TableRow>
 						<TableItem>{p_ref.sname}</TableItem>
 						<TableItem><input type="checkbox" bind:checked={inProject[p_ref.iri][AdminPermission.ADMIN_OLDAP]}></TableItem>
@@ -656,32 +662,33 @@
 		</Table>
 
 
-		<!--
-		<div class="text-sm pt-py-10">Roles and default data permissions</div>
-		{#each roles as role}
-			{@const txt = `${role?.label ? role?.label.get(langobj) : ''} (${dataPermissionAsString(role?.givesPermission)} ${m.fromproj()} "${role?.projectShortName}")`}
-			<Checkbox label={txt} position="right" bind:checked={user_roles[role?.roleIri.toString()]}></Checkbox>
-		{/each}
-		-->
 		<Table label="User Roles and data permissions" description="List of roles assigned to the user and their default data permissions" padding={false} action_elements={no_actions}>
 			<TableHeader>
 				<TableColumnTitle>Role</TableColumnTitle>
 				<TableColumnTitle>Data Permissions</TableColumnTitle>
 			</TableHeader>
 			<TableBody>
-				{#each roles as role}
+				{#each roles as role (role.roleIri.toString())}
 					{@const txt = `${role?.label ? role?.label.get(langobj) : ''} (${m.fromproj()} "${role?.projectShortName}")`}
+					{@const iri = role.roleIri.toString()}
+					{@const options = defaultOptions(iri)}
+					{@const invalid = selected_dperm[iri] && !options.includes(selected_dperm[iri])}
 					<TableRow>
 						<TableItem>
 							<Checkbox label={txt} position="right" bind:checked={user_roles[role?.roleIri.toString()]}></Checkbox>
 						</TableItem>
 						<TableItem>
-							<!-- {user_roles[role?.roleIri.toString()] ? user?.hasRole[role?.roleIri] : '-'} -->
-							<select bind:value={selected_dperm[role.roleIri.toString()]}>
-								{#each data_permission_list as perm}
+							<select aria-label={iri} bind:value={selected_dperm[iri]}>
+								{#if invalid}
+									<option disabled value={selected_dperm[iri]}>{selected_dperm[iri]}</option>
+								{/if}
+								{#each options as perm (perm)}
 									<option value={perm}>{perm}</option>
 								{/each}
 							</select>
+							{#if invalid && user_roles[iri]}
+								<p role="alert" class="text-sm text-red-700">{m.invalid_role_default({ role: iri })}</p>
+							{/if}
 						</TableItem>
 					</TableRow>
 				{/each}

@@ -582,3 +582,55 @@ test('signed-in users can change their own password and sign in again', async ({
 	await expect(page.locator('img.avatar')).toBeVisible();
 	expect(updates).toEqual([{ password }, { password }]);
 });
+
+test('user defaults restrict public access and require explicit legacy correction', async ({ page }) => {
+	const updates: unknown[] = [];
+	await page.route('https://oldap.test/admin/role/search**', route =>
+		route.fulfill({ json: ['oldap:Unknown', 'oldap:Reader'] }));
+	await page.route('https://oldap.test/admin/role/get**', route => {
+		const role = route.request().url().includes('Unknown') ? 'Unknown' : 'Reader';
+		return route.fulfill({ json: {
+			...metadata, roleIri: 'oldap:' + role, roleId: role, definedByProject: 'oldap:SystemProject',
+			label: [role + '@en']
+		} });
+	});
+	await page.route('https://oldap.test/admin/user/editor', async route => {
+		if (route.request().method() === 'POST') {
+			updates.push(route.request().postDataJSON());
+			await route.fulfill({ json: { message: 'User updated successfully' } });
+		} else {
+			await route.fulfill({ json: {
+				...metadata, userId: 'editor', userIri: 'urn:test:editor', givenName: 'Test',
+				familyName: 'Editor', email: 'editor@example.org', isActive: true, inProjects: [],
+				hasRole: { 'oldap:Reader': 'DATA_DELETE', 'oldap:Unknown': 'DATA_PERMISSIONS' }
+			} });
+		}
+	});
+	const select = page.getByRole('combobox', { name: 'oldap:Unknown' });
+	for (const id of ['new', 'editor']) {
+		await page.goto('/en');
+		await expect(page.getByTitle('Resource class')).toHaveValue('test:Book');
+		await page.evaluate(id => {
+			const link = document.createElement('a');
+			link.href = '/en/admin/user/' + id;
+			document.body.append(link);
+			link.click();
+		}, id);
+		await expect(select.locator('option:enabled')).toHaveText(['None', 'DATA_RESTRICTED', 'DATA_VIEW']);
+		await expect(page.getByRole('combobox', { name: 'oldap:Reader' }).locator('option')).toHaveCount(7);
+	}
+	await expect(select).toHaveValue('DATA_PERMISSIONS');
+	await expect(page.getByRole('alert')).toContainText('oldap:Unknown');
+	const save = async () => {
+		await page.getByRole('button', { name: 'Modify', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'OK', exact: true }).click();
+	};
+	await save();
+	const error = page.getByRole('alertdialog');
+	await expect(error).toContainText('oldap:Unknown');
+	expect(updates).toEqual([]);
+	await error.getByRole('button', { name: 'close', exact: true }).click();
+	await select.selectOption('DATA_VIEW');
+	await save();
+	await expect.poll(() => updates).toEqual([{ hasRole: { add: { 'oldap:Unknown': 'DATA_VIEW' } } }]);
+});

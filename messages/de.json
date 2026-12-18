@@ -115,6 +115,7 @@
 	"modify_role": "Rolle ändern",
 	"modify_project": "Projektdaten ändern",
 	"modify_resource": "Ressource ändern",
+	"invalid_role_default": "Die Standardberechtigung für {role} ist ungültig. Wählen Sie ein Leserecht oder None.",
 	"modify_user": "Benutzerdaten ändern",
 	"move_node": "Knoten verschieben",
 	"move_node_2": "Wollen sie wirklich den Knoten \"{nodename}\" und alle darunter liegende Knoten verschieben?",
