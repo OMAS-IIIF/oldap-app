@@ -1,3 +1,9 @@
+### Update 2026-12-19 01:05
+- Decisions: Prepare version 0.2.14 for the production public role safeguard.
+- Implementation: Update release metadata for the reviewed user administration changes.
+- Open: Verify both platform images and production activation.
+- Risks/Assumptions: No data migration or Home deployment.
+
 ### Update 2026-12-19 00:59
 - Decisions: Keep the existing API generator and production dependencies. Restrict the semver override to @hey-api/shared 0.5.0.
 - Implementation: Reuse semver 7.8.6 and update minimatch to 11.0.18 with @isaacs/nonrecursive-glob-match 1.1.9. Clean npm ci, both audits (zero findings), identical generated API files, type check, build, 65 unit tests and 37 mocked browser tests passed.
